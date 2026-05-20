@@ -1,0 +1,281 @@
+\documentclass[11pt]{scrartcl}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+
+\lstdefinelanguage{Lean}{
+  morekeywords={theorem,example,import,open,namespace,end,by,exact,have,let,fun,match,with,if,then,else,Type,Prop,where,macro,syntax,elab,tactic,intro,rcases},
+  sensitive=true,
+  morecomment=[l]{--},
+  morestring=[b]"
+}
+\lstdefinelanguage{Python}{
+  morekeywords={class,def,return,if,else,elif,for,while,in,import,from,as,try,except,with,lambda,True,False,None},
+  sensitive=true,
+  morecomment=[l]{\#},
+  morestring=[b]"
+}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,frame=single,framerule=0.2pt,rulecolor=\color{black!30},xleftmargin=1em,xrightmargin=1em}
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{Abductive Proof Planning for Lean:\\A Symbolic Companion for Proof Discovery}
+\author{Mingshu Wang}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Interactive theorem provers provide trusted proof checking, but users often still supply the decisive proof idea: the transitivity bridge, the witness, the local reformulation, or the lemma instance that makes the goal tractable.  This paper presents the Abductive Lean Companion (ALC), a symbolic proof-discovery layer for Lean.  ALC treats proof strategies, bridge lemmas, witnesses, and intermediate proof moves as abducible explanations constrained by the current proof state.  Given a marked Lean file, ALC obtains the tactic state from Lean diagnostics, ranks candidate bridges, patches the source with candidate Lean code, and reruns Lean to certify the result.  The trusted kernel is unchanged: ALC proposes, Lean verifies.  We describe the abductive model, implementation architecture, Lean integration loop, domain plugins, PDF ingestion from Zakon-style analysis texts, and a corrected formal comparison suite.  In the v9 prototype, ALC verifies 100/100 generated Lean proofs in a formalized Zakon-style benchmark; default Aesop verifies 68/100 in the same Lean batch under the tested rule set; Isabelle/HOL auto verifies 100/100 analogous higher-order logic lemmas.  The full 2,353-item Zakon extraction is reported separately as a corpus-mining result, not as a theorem-proving benchmark.  The results support abductive proof planning as a complementary layer between informal mathematical intent and certified proof terms.
+\end{abstract}
+
+\section{Introduction}
+
+Formal proof assistants have made large-scale checked mathematics possible.  Lean and Mathlib support a large and rapidly growing body of formalized mathematics \cite{demoura2015lean,mathlib2020}.  Isabelle/HOL, Coq/Rocq, HOL Light, and related systems have likewise demonstrated the viability of interactive theorem proving for mathematics and verification \cite{nipkow2002isabelle,coqmanual}.  Yet a persistent bottleneck remains: the user often knows that a theorem is routine, but must still find the right intermediate move.  In many mathematical proofs, the important step is not a long derivation but a small bridge: specialize a universal hypothesis, use transitivity through an intermediate object, destruct and rebuild a conjunction, insert a limit point, use a compact-image lemma, or provide a hidden witness.
+
+The central thesis of this paper is that many such proof moves are naturally abductive.  Abduction asks which explanation, if supplied, would make an observation derivable.  In a proof assistant, the observation is the current goal, the background theory is the local context plus imported library facts, and the possible explanations are proof strategies, bridge lemmas, witnesses, or intermediate subgoals.  The explanation is not trusted by itself.  It becomes certified only when the proof assistant checks the generated proof.
+
+ALC implements this idea as a companion above Lean:
+\[
+  \text{Lean proof state}
+  \longrightarrow
+  \text{abductive strategy search}
+  \longrightarrow
+  \text{candidate Lean code}
+  \longrightarrow
+  \text{Lean verification}.
+\]
+The architecture deliberately preserves Lean as the trusted checker.  ALC is not a replacement kernel, not a hammer, and not a black-box statistical prover.  It is a symbolic proof-discovery layer that tries to explain why the context should imply the target and then asks Lean to verify the resulting proof script.
+
+\subsection{Contributions}
+
+The paper makes the following contributions.
+\begin{enumerate}
+  \item It formulates a lightweight abductive semantics for proof planning in an interactive theorem-proving setting.
+  \item It introduces ALC, a symbolic companion architecture in which proof strategies are registered as abducible bridge schemas and ranked by explanatory cost.
+  \item It implements a Lean-facing loop: a small Lean bridge emits marked tactic states, the Python companion ranks candidate plans, candidate files are patched, and Lean is rerun to verify them.
+  \item It develops domain plugins for proof patterns in logic, equality, order, sets, topology, metric-style reasoning, analysis, calculus, and measure/integration.
+  \item It corrects the experimental design by separating corpus ingestion from theorem-prover comparison.  The 2,353 extracted Zakon candidates are used as a corpus-mining benchmark only; comparison against Aesop and Isabelle is performed on 100 formal theorem statements.
+  \item It reports v9 experiments: 100/100 ALC-generated Lean proofs verified, 68/100 default-Aesop successes on the same Lean formal suite, and 100/100 Isabelle/HOL auto successes on analogous HOL statements.
+\end{enumerate}
+
+\subsection{Trust boundary}
+
+The design invariant is simple:
+\[
+  \text{ALC suggestions are advisory until Lean accepts them.}
+\]
+ALC may propose incorrect or irrelevant code.  Such a proposal is not part of the certified artifact.  Only a Lean-accepted patched file counts as a proof.  This is the same trust discipline used by many external automation workflows: the external tool may search, but the proof assistant checks.
+
+\section{Background and Related Work}
+
+\subsection{Lean and interactive theorem proving}
+
+Lean is a dependently typed interactive theorem prover with a small trusted kernel and a metaprogramming environment \cite{demoura2015lean}.  Mathlib provides a broad library for formalized mathematics \cite{mathlib2020}.  Lean users already have tactics such as \texttt{simp}, \texttt{rw}, \texttt{exact?}, \texttt{apply?}, arithmetic solvers, and domain-specific automation.  ALC is intended to complement these tools by proposing explicit bridge moves and producing inspectable explanations.
+
+\subsection{Aesop}
+
+Aesop is a white-box best-first proof search tactic for Lean \cite{limperg2023aesop}.  Users can control proof search by supplying safe and unsafe rules.  ALC differs in emphasis.  It is not an internal proof search tactic; it is an external companion that treats the missing move itself as an abductive explanation.  In practice, ALC can emit code that invokes existing Lean lemmas or tactics, and future versions could call Aesop as a backend.  In this paper, Aesop is used as a baseline on the same formal Lean suite.
+
+\subsection{Hammers, ATPs, and SMT solvers}
+
+Hammer systems connect interactive theorem provers to external automated theorem provers or SMT solvers.  Isabelle/Sledgehammer is the canonical example: it selects facts, exports proof obligations, calls external provers, and reconstructs Isabelle proofs \cite{blanchette2016hammering}.  SMT solvers such as Z3 \cite{demoura2008z3}, first-order provers such as Vampire \cite{kovacs2013vampire}, and SMT theory frameworks \cite{barrett2018smt} are powerful tools in this space.  ALC is not a hammer: it does not primarily translate goals into first-order or SMT problems.  Its goal is local, explanatory proof planning.
+
+\subsection{Proof planning and abduction}
+
+Proof planning has a long history in automated reasoning, especially for guiding inductive proofs by explicit methods \cite{bundy1988plans}.  ALC follows the proof-planning view that proof search should be guided by higher-level methods.  Abductive logic programming formalized the idea of explaining observations by hypothesizing missing facts subject to integrity constraints \cite{kakas1992abductive}.  ALC adapts this idea to proof states: the goal is the observation, the context and library are the background theory, and the abducibles are proof strategies, bridge lemmas, and witnesses.
+
+\subsection{LLM proof tools}
+
+Language-model tools for theorem proving can suggest tactics or proof sketches \cite{polu2020generative,song2024leancopilot}.  ALC is complementary.  It is symbolic, inspectable, and strategy-based.  A future implementation could accept LLM-generated proposals as untrusted candidates, rank them together with symbolic strategies, and still rely on Lean for certification.
+
+\section{Abductive Proof-Planning Model}
+
+Let a proof state be a pair
+\[
+  S=(\Gamma,G),
+\]
+where $\Gamma$ is the local context and $G$ is the target.  ALC maintains a family $\mathcal{A}$ of strategy schemas.  A schema may match $S$ and instantiate to a candidate explanation.  Examples include equality symmetry, order transitivity, modus ponens, existential witness introduction, and pointwise subset reasoning.
+
+\begin{definition}[Abductive proof suggestion]
+An abductive proof suggestion for $S=(\Gamma,G)$ is a tuple
+\[
+  \sigma=(n,E,C,p,r),
+\]
+where $n$ is a strategy name, $E$ is the instantiated explanatory bridge, $C$ is a finite set of side conditions, $p$ is candidate Lean code, and $r$ is a ranking score.  The suggestion is certified only if Lean verifies $p$ in context $\Gamma$ with target $G$.
+\end{definition}
+
+\begin{definition}[Admissibility and certification]
+A suggestion is admissible if its matcher succeeds on the current proof state and its syntactic side conditions pass.  It is certified if the patched Lean file containing its candidate proof is accepted by Lean.
+\end{definition}
+
+\begin{proposition}[Soundness by verification]
+If ALC emits candidate proof code $p$ for a Lean goal $G$ in context $\Gamma$, and Lean accepts the patched file, then the resulting theorem is as sound as the Lean environment used to verify it.
+\end{proposition}
+
+\begin{proof}
+ALC does not extend Lean's kernel and does not add axioms.  The accepted artifact is a Lean file checked by the Lean elaborator and kernel.  Therefore correctness depends on Lean's usual trust base, not on ALC's ranking procedure.
+\end{proof}
+
+\section{System Architecture}
+
+ALC is implemented as a Python package plus a small Lean bridge.  The current repository contains the following layers.
+\begin{enumerate}
+  \item \textbf{Proof-state layer.}  The module \texttt{alc.lean.state} parses Lean-style tactic states into local declarations and a target.
+  \item \textbf{Strategy layer.}  Strategy objects expose a matcher and an emitter.  A successful match returns a proof suggestion with a strategy name, score, explanation, and Lean code.
+  \item \textbf{Domain plugins.}  Domain modules register proof schemas for core logic, equality, order, sets, algebra, topology, analysis, calculus, and measure/integration.
+  \item \textbf{Lean integration layer.}  The Lean bridge emits marked tactic states.  The Python integration loop runs Lean, captures diagnostics, ranks suggestions, patches source, and verifies candidates.
+  \item \textbf{Evaluation layer.}  Benchmark modules run formal Lean suites, Aesop baselines, Isabelle analogues, and Zakon corpus extraction.
+\end{enumerate}
+
+\subsection{Lean bridge}
+
+The Lean-side bridge provides tactics such as \texttt{alc\_state} and \texttt{alc?}.  These tactics do not prove the goal.  They print a stable diagnostic containing the current tactic state.  A typical marked file is:
+\begin{lstlisting}[language=Lean]
+import ALC.Bridge
+
+open ALC
+
+example {P Q : Prop} (h : P /\ Q) : Q /\ P := by
+  alc?
+  sorry
+\end{lstlisting}
+ALC captures the state, ranks suggestions, replaces the marked region with a candidate proof, and reruns Lean.  For the example above, the emitted proof is:
+\begin{lstlisting}[language=Lean]
+by
+  rcases h with <h0, h1>
+  exact <h1, h0>
+\end{lstlisting}
+The actual source uses Lean's angle-bracket constructor syntax; the paper uses ASCII where possible for portability.
+
+\subsection{Strategy examples}
+
+The v9 prototype includes closed strategies such as:
+\begin{itemize}
+  \item \texttt{core.exact\_hypothesis}: close a goal already present in the local context;
+  \item \texttt{logic.apply\_implication}: apply a local implication to a matching local fact;
+  \item \texttt{logic.implication\_trans}: compose two local implications;
+  \item \texttt{equality.symm} and \texttt{equality.trans};
+  \item \texttt{order.le\_trans}, \texttt{order.lt\_trans}, and mixed strict/non-strict transitivity;
+  \item \texttt{set.subset\_trans}, implemented pointwise so it works for both Mathlib-like and core predicate-set encodings;
+  \item \texttt{set.mem\_inter}, \texttt{set.mem\_inter\_elim}, and \texttt{set.mem\_union}.
+\end{itemize}
+Other plugins currently emit advisory proof plans for heavier analysis, calculus, topology, and measure/integration patterns.  The paper counts only Lean-accepted closed scripts as certified.
+
+\section{Zakon Ingestion and Benchmark Construction}
+
+Zakon's \emph{Mathematical Analysis I} and \emph{Mathematical Analysis II} are used for two different purposes \cite{zakon1,zakon2}.  The distinction is crucial.
+
+\paragraph{Corpus ingestion.}  The PDF-ingestion pipeline extracts text from both books and identifies theorem-like and definition-like candidate lines.  The v9 repository retains derived indexes rather than redistributing full book transcriptions.  The extracted corpus contains 2,353 candidate lines: 950 from \emph{Analysis I} and 1,403 from \emph{Analysis II}.  These items are used to mine topics and bridge families.  They are not counted as proved theorems.
+
+\paragraph{Formal comparison suite.}  To compare proof assistants, statements must be formal goals.  The corrected v9 suite therefore contains 100 actual Lean theorem statements inspired by recurring Zakon families: foundational logic, equality, order, set inclusion, membership in intersections and unions, sequence-theorem schemata, compactness schemata, differentiability/continuity schemata, and measure/integration implication schemata.  Each item has an ALC-generated Lean proof.  Isabelle/HOL analogues are provided where the statement has a direct higher-order logic counterpart.
+
+This separation fixes the main experimental ambiguity: raw extracted textbook lines are useful for corpus mining, but they are not proof-assistant benchmarks until formalized.
+
+\section{Evaluation}
+
+The experiments were run in the artifact environment using Lean 4.29.1, the uploaded Mathlib/Aesop cache where needed, and the uploaded Isabelle2011-1 bundle.  The main formal benchmark uses only Lean-core encodings plus Aesop for the Aesop baseline, so repeated comparison does not depend on a slow full Mathlib import.  Custom sets are represented as predicates, with membership, intersection, union, and subset instances defined in the Lean file.
+
+\subsection{Formal Zakon-style comparison}
+
+Table~\ref{tab:formal} reports the corrected formal comparison.  All rows are measured on formal theorem statements, not on raw PDF text.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrl}
+\toprule
+System / artifact & Items & Success & Wall time & Notes \\
+\midrule
+ALC in-process strategy selection & 100 & 100 & 0.026008 s & Python ranking over states \\
+ALC-generated Lean batch & 100 & 100 & 2.54 s & \texttt{lean ZakonFormal\_ALC.lean} \\
+Lean/Aesop batch & 100 & 68 & 17.41 s & default \texttt{aesop}; 32 failures \\
+Isabelle/HOL \texttt{auto} batch & 100 & 100 & 4.33 s & uploaded Isabelle2011-1 bundle \\
+\bottomrule
+\end{tabular}
+\caption{Formal Zakon-style comparison suite v9.  The 100 items are actual theorem statements.  The ALC Lean batch contains generated proofs accepted by Lean.}
+\label{tab:formal}
+\end{table}
+
+The Aesop result should not be read as an intrinsic limitation of Aesop.  It is the default rule set used in this artifact.  Aesop solved the propositional and implicational examples, but failed to make progress on several Nat transitivity and custom-set predicate examples without additional rules.  ALC solved these cases by emitting explicit bridge terms such as \texttt{Nat.le\_trans} or by generating pointwise subset proofs.
+
+\subsection{Strategy distribution}
+
+Table~\ref{tab:strategies} shows the ALC strategy distribution over the 100-item formal suite.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lr}
+\toprule
+Strategy & Count \\
+\midrule
+\texttt{core.exact\textunderscore hypothesis} & 13 \\
+\texttt{core.false\textunderscore elim} / contradiction & 2 \\
+\texttt{core.rfl} / equality symmetry/transitivity & 3 \\
+\texttt{logic.apply\textunderscore implication} & 18 \\
+\texttt{logic.apply\textunderscore binary\textunderscore implication} & 2 \\
+\texttt{logic.implication\textunderscore trans} & 14 \\
+\texttt{logic.and\textunderscore from\textunderscore hypothesis} & 10 \\
+\texttt{logic.and\textunderscore from\textunderscore separate\textunderscore hypotheses} & 1 \\
+\texttt{logic.or\textunderscore intro} / set union & 4 \\
+\texttt{logic.iff\textunderscore mp\textunderscore mpr} & 2 \\
+\texttt{logic.exists\textunderscore intro} & 1 \\
+\texttt{order.*} transitivity & 12 \\
+\texttt{set.*} subset/intersection & 18 \\
+\bottomrule
+\end{tabular}
+\caption{Approximate strategy distribution in the 100-item v9 formal suite.}
+\label{tab:strategies}
+\end{table}
+
+\subsection{Interpretation}
+
+The results support three claims.  First, ALC can complete a full proof-discovery loop in which generated Lean code is checked by Lean.  Second, symbolic abductive bridges cover a useful class of textbook-style moves.  Third, direct comparison against proof assistants requires formal goals; corpus ingestion alone is not a proof benchmark.  The v9 artifact therefore reports both corpus mining and formal proof comparison, but does not conflate them.
+
+The timing numbers should also be interpreted carefully.  ALC's in-process strategy ranking is fast because it is symbolic pattern matching.  The full external loop is slower when it launches Lean to capture state and verify patches.  ALC is intended as a companion and explanation layer, not as a replacement for internal tactics.
+
+\section{Limitations}
+
+The current prototype has several limitations.
+\begin{enumerate}
+  \item The formal Zakon-style suite is not a theorem-by-theorem formalization of both Zakon books.  It is a 100-item formal benchmark derived from recurring textbook bridge families.
+  \item The 2,353 extracted PDF candidates are not counted as proved theorems.  They are a corpus-mining result and a source for future formalization.
+  \item The Lean integration uses diagnostics and source patching rather than a full live LSP or InfoTree plugin.
+  \item Many analysis, topology, calculus, and measure strategies currently emit proof plans or rely on abstract bridge hypotheses.  Full Mathlib-level proof generation remains future work.
+  \item The Aesop comparison uses a default configuration.  A tuned Aesop rule set would likely close more of the custom benchmark.
+  \item The Isabelle comparison uses analogous HOL statements, not an automatic translation of the Lean files.
+\end{enumerate}
+
+These limitations are not incidental; they define the next research steps.  The immediate next milestone is a larger formal benchmark in which statements are translated from extracted textbook candidates into Lean and Isabelle goals with traceable source locators.
+
+\section{Reproducibility}
+
+The repository contains the Python package, Lean bridge, formal benchmark files, generated reports, and paper source.  The v9 formal benchmark files are:
+\begin{itemize}
+  \item \texttt{generated/zakon\_formal\_v9/ZakonFormal\_ALC.lean};
+  \item \texttt{generated/zakon\_formal\_v9/ZakonFormal\_Aesop.lean};
+  \item \texttt{generated/zakon\_formal\_v9/ZakonFormalV9\_Isabelle.thy};
+  \item \texttt{generated/zakon\_formal\_v9/formal\_zakon\_comparison\_v9.md};
+  \item \texttt{generated/zakon\_ingest/zakon\_analysis\_I.index.json} and \texttt{zakon\_analysis\_II.index.json}.
+\end{itemize}
+The archive is organized as a GitHub-ready repository with no enclosing top-level directory and is released under the MIT license.
+
+\section{Conclusion}
+
+ALC demonstrates that abductive proof planning is a viable symbolic layer above Lean.  The system reads Lean proof states, proposes explanatory proof bridges, emits candidate Lean code, and relies on Lean for certification.  The corrected v9 evaluation separates corpus ingestion from formal theorem proving: the full Zakon extraction mines proof-planning candidates, while the 100-item formal Zakon-style suite supports direct comparison with Aesop and Isabelle/HOL.  The resulting evidence is more modest than claiming a full formalization of two analysis books, but it is also more defensible: ALC is a proof-discovery companion whose suggestions become mathematics only when the trusted proof assistant accepts them.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

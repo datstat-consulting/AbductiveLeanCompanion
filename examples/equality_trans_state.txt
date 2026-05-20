@@ -1,0 +1,6 @@
+x : α
+y : α
+z : α
+hxy : x = y
+hyz : y = z
+⊢ x = z

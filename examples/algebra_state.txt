@@ -1,0 +1,4 @@
+G : Type u
+inst : Group G
+a : G
+⊢ a⁻¹ * a = 1

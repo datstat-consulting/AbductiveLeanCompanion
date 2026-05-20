@@ -1,0 +1,286 @@
+[
+  {
+    "name": "analysis_tendsto_to_cauchy",
+    "domain": "analysis",
+    "state": "a : ℕ → α\nL : α\nh : Tendsto a atTop (𝓝 L)\n⊢ CauchySeq a",
+    "expected_contains": "h.cauchySeq"
+  },
+  {
+    "name": "logic_and_comm",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nh : P ∧ Q\n⊢ Q ∧ P",
+    "expected_contains": "exact ⟨h_1, h_0⟩"
+  },
+  {
+    "name": "logic_modus_ponens",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nhp : P\nh : P → Q\n⊢ Q",
+    "expected_contains": "exact h hp"
+  },
+  {
+    "name": "logic_forall_specialization",
+    "domain": "logic",
+    "state": "P : α → Prop\na : α\nh : ∀ x, P x\n⊢ P a",
+    "expected_contains": "exact h a"
+  },
+  {
+    "name": "equality_symmetry",
+    "domain": "equality",
+    "state": "x : α\ny : α\nh : y = x\n⊢ x = y",
+    "expected_contains": "h.symm"
+  },
+  {
+    "name": "equality_transitivity",
+    "domain": "equality",
+    "state": "x : α\ny : α\nz : α\nhxy : x = y\nhyz : y = z\n⊢ x = z",
+    "expected_contains": "Eq.trans hxy hyz"
+  },
+  {
+    "name": "order_le_trans",
+    "domain": "order",
+    "state": "x : α\ny : α\nz : α\nhxy : x ≤ y\nhyz : y ≤ z\n⊢ x ≤ z",
+    "expected_contains": "le_trans hxy hyz"
+  },
+  {
+    "name": "order_mixed_le_lt",
+    "domain": "order",
+    "state": "x : α\ny : α\nz : α\nhxy : x ≤ y\nhyz : y < z\n⊢ x < z",
+    "expected_contains": "lt_of_le_of_lt hxy hyz"
+  },
+  {
+    "name": "sets_subset_trans",
+    "domain": "sets",
+    "state": "A : Set α\nB : Set α\nC : Set α\nhAB : A ⊆ B\nhBC : B ⊆ C\n⊢ A ⊆ C",
+    "expected_contains": "hAB.trans hBC"
+  },
+  {
+    "name": "sets_mem_inter",
+    "domain": "sets",
+    "state": "x : α\nA : Set α\nB : Set α\nhA : x ∈ A\nhB : x ∈ B\n⊢ x ∈ A ∩ B",
+    "expected_contains": "exact ⟨hA, hB⟩"
+  },
+  {
+    "name": "algebra_simp",
+    "domain": "algebra",
+    "state": "G : Type u\ninst : Group G\na : G\n⊢ a⁻¹ * a = 1",
+    "expected_contains": "simp"
+  },
+  {
+    "name": "topology_continuous_image_compact",
+    "domain": "topology",
+    "state": "f : X → Y\ns : Set X\nhs : IsCompact s\nhf : ContinuousOn f s\n⊢ IsCompact (f '' s)",
+    "expected_contains": "hs.image hf"
+  },
+  {
+    "name": "core_exact_hypothesis",
+    "domain": "core",
+    "state": "P : Prop\nhp : P\n⊢ P",
+    "expected_contains": "exact hp"
+  },
+  {
+    "name": "core_rfl",
+    "domain": "core",
+    "state": "x : α\n⊢ x = x",
+    "expected_contains": "rfl"
+  },
+  {
+    "name": "core_false_elim",
+    "domain": "core",
+    "state": "P : Prop\nhf : False\n⊢ P",
+    "expected_contains": "False.elim hf"
+  },
+  {
+    "name": "core_contradiction_from_not",
+    "domain": "core",
+    "state": "P : Prop\nQ : Prop\nhp : P\nhnp : ¬ P\n⊢ Q",
+    "expected_contains": "False.elim (hnp hp)"
+  },
+  {
+    "name": "logic_or_left",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nhp : P\n⊢ P ∨ Q",
+    "expected_contains": "Or.inl hp"
+  },
+  {
+    "name": "logic_or_right",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nhq : Q\n⊢ P ∨ Q",
+    "expected_contains": "Or.inr hq"
+  },
+  {
+    "name": "logic_iff_forward",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nhiff : P ↔ Q\nhp : P\n⊢ Q",
+    "expected_contains": "hiff.mp hp"
+  },
+  {
+    "name": "logic_iff_reverse",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nhiff : P ↔ Q\nhq : Q\n⊢ P",
+    "expected_contains": "hiff.mpr hq"
+  },
+  {
+    "name": "logic_exists_intro",
+    "domain": "logic",
+    "state": "P : α → Prop\na : α\nha : P a\n⊢ ∃ x, P x",
+    "expected_contains": "exact ⟨a, ha⟩"
+  },
+  {
+    "name": "sets_mem_inter_elim_left",
+    "domain": "sets",
+    "state": "x : α\nA : Set α\nB : Set α\nhx : x ∈ A ∩ B\n⊢ x ∈ A",
+    "expected_contains": "exact hx.1"
+  },
+  {
+    "name": "sets_mem_inter_elim_right",
+    "domain": "sets",
+    "state": "x : α\nA : Set α\nB : Set α\nhx : x ∈ A ∩ B\n⊢ x ∈ B",
+    "expected_contains": "exact hx.2"
+  },
+  {
+    "name": "equality_rewrite_skeleton",
+    "domain": "equality",
+    "state": "x : α\ny : α\nf : α → β\nh : x = y\n⊢ f x = f y",
+    "expected_contains": "rw [h]"
+  },
+  {
+    "name": "zakon1_continuousAt_as_tendsto",
+    "domain": "analysis",
+    "source": "Zakon I continuity/limits",
+    "state": "α : Type u\nβ : Type v\nf : α → β\nx : α\nh : ContinuousAt f x\n⊢ Tendsto f (𝓝 x) (𝓝 (f x))",
+    "expected_contains": "exact h"
+  },
+  {
+    "name": "zakon1_continuity_composition",
+    "domain": "analysis",
+    "source": "Zakon I continuity",
+    "state": "α : Type u\nβ : Type v\nγ : Type w\nf : α → β\ng : β → γ\nx : α\nhf : ContinuousAt f x\nhg : ContinuousAt g (f x)\n⊢ ContinuousAt (fun x => g (f x)) x",
+    "expected_contains": "hg.comp x hf"
+  },
+  {
+    "name": "zakon1_sum_of_sequence_limits",
+    "domain": "analysis",
+    "source": "Zakon I sequence limits",
+    "state": "a : ℕ → α\nb : ℕ → α\nL : α\nM : α\nha : Tendsto a atTop (𝓝 L)\nhb : Tendsto b atTop (𝓝 M)\n⊢ Tendsto (fun n => a n + b n) atTop (𝓝 (L + M))",
+    "expected_contains": "ha.add hb"
+  },
+  {
+    "name": "zakon1_uniqueness_of_sequence_limits",
+    "domain": "analysis",
+    "source": "Zakon I sequence limits",
+    "state": "a : ℕ → α\nL : α\nM : α\nhL : Tendsto a atTop (𝓝 L)\nhM : Tendsto a atTop (𝓝 M)\n⊢ L = M",
+    "expected_contains": "hL.unique hM"
+  },
+  {
+    "name": "zakon1_compact_implies_closed",
+    "domain": "metric",
+    "source": "Zakon I compact sets in metric spaces",
+    "state": "α : Type u\ns : Set α\nhs : IsCompact s\n⊢ IsClosed s",
+    "expected_contains": "hs.isClosed"
+  },
+  {
+    "name": "zakon1_compact_union",
+    "domain": "metric",
+    "source": "Zakon I compactness",
+    "state": "α : Type u\ns : Set α\nt : Set α\nhs : IsCompact s\nht : IsCompact t\n⊢ IsCompact (s ∪ t)",
+    "expected_contains": "hs.union ht"
+  },
+  {
+    "name": "zakon1_heine_cantor",
+    "domain": "metric",
+    "source": "Zakon I uniform continuity on compact sets",
+    "state": "X : Type u\nY : Type v\nf : X → Y\ns : Set X\nhf : ContinuousOn f s\nhs : IsCompact s\n⊢ UniformContinuousOn f s",
+    "expected_contains": "hs.uniformContinuousOn_of_continuous hf"
+  },
+  {
+    "name": "zakon1_differentiable_implies_continuous",
+    "domain": "calculus",
+    "source": "Zakon I differentiation",
+    "state": "𝕜 : Type u\nE : Type v\nF : Type w\nf : E → F\nx : E\nhf : DifferentiableAt 𝕜 f x\n⊢ ContinuousAt f x",
+    "expected_contains": "hf.continuousAt"
+  },
+  {
+    "name": "zakon1_derivative_const",
+    "domain": "calculus",
+    "source": "Zakon I differentiation",
+    "state": "c : ℝ\na : ℝ\n⊢ deriv (fun x => c) a = 0",
+    "expected_contains": "deriv_const"
+  },
+  {
+    "name": "zakon1_monotone_bounded_convergence_plan",
+    "domain": "analysis",
+    "source": "Zakon I monotone convergence",
+    "state": "a : ℕ → ℝ\nhmono : Monotone a\nhbdd : BddAbove (Set.range a)\n⊢ ∃ L, Tendsto a atTop (𝓝 L)",
+    "expected_contains": "monotone convergence"
+  },
+  {
+    "name": "zakon2_measurable_const",
+    "domain": "measure",
+    "source": "Zakon II measurable functions",
+    "state": "α : Type u\nβ : Type v\nc : β\n⊢ Measurable (fun x => c)",
+    "expected_contains": "measurable_const"
+  },
+  {
+    "name": "zakon2_measurable_add",
+    "domain": "measure",
+    "source": "Zakon II measurable functions",
+    "state": "α : Type u\nβ : Type v\nf : α → β\ng : α → β\nhf : Measurable f\nhg : Measurable g\n⊢ Measurable (fun x => f x + g x)",
+    "expected_contains": "hf.add hg"
+  },
+  {
+    "name": "zakon2_aestrongly_from_measurable",
+    "domain": "measure",
+    "source": "Zakon II measurable functions",
+    "state": "α : Type u\nβ : Type v\nμ : Measure α\nf : α → β\nhf : Measurable f\n⊢ AEStronglyMeasurable f μ",
+    "expected_contains": "hf.aestronglyMeasurable"
+  },
+  {
+    "name": "zakon2_integral_add_plan",
+    "domain": "measure",
+    "source": "Zakon II integration",
+    "state": "f : α → E\ng : α → E\nμ : Measure α\nhf : Integrable f μ\nhg : Integrable g μ\n⊢ ∫ x, (f x + g x) ∂μ = ∫ x, f x ∂μ + ∫ x, g x ∂μ",
+    "expected_contains": "integral_add"
+  },
+  {
+    "name": "zakon1_compact_image_continuous_repeat",
+    "domain": "topology",
+    "source": "Zakon I compact continuous images",
+    "state": "f : X → Y\ns : Set X\nhs : IsCompact s\nhf : ContinuousOn f s\n⊢ IsCompact (f '' s)",
+    "expected_contains": "hs.image hf"
+  },
+  {
+    "name": "core_exact_variant",
+    "domain": "core",
+    "source": "core",
+    "state": "R : Prop\nhr : R\n⊢ R",
+    "expected_contains": "exact hr"
+  },
+  {
+    "name": "logic_conjunction_from_two_hypotheses",
+    "domain": "logic",
+    "source": "core",
+    "state": "P : Prop\nQ : Prop\nhp : P\nhq : Q\n⊢ P ∧ Q",
+    "expected_contains": "exact ⟨hp, hq⟩"
+  },
+  {
+    "name": "logic_conjunction_swapped_from_two_hypotheses",
+    "domain": "logic",
+    "source": "core",
+    "state": "P : Prop\nQ : Prop\nhp : P\nhq : Q\n⊢ Q ∧ P",
+    "expected_contains": "exact ⟨hq, hp⟩"
+  },
+  {
+    "name": "order_lt_trans",
+    "domain": "order",
+    "source": "order",
+    "state": "x : α\ny : α\nz : α\nhxy : x < y\nhyz : y < z\n⊢ x < z",
+    "expected_contains": "lt_trans hxy hyz"
+  },
+  {
+    "name": "sets_subset_trans_variant",
+    "domain": "sets",
+    "source": "sets",
+    "state": "U : Set α\nV : Set α\nW : Set α\nhUV : U ⊆ V\nhVW : V ⊆ W\n⊢ U ⊆ W",
+    "expected_contains": "hUV.trans hVW"
+  }
+]

@@ -1,0 +1,4 @@
+P : α → Prop
+a : α
+h : ∀ x, P x
+⊢ P a

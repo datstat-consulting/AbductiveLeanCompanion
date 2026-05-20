@@ -1,0 +1,74 @@
+[
+  {
+    "name": "analysis_tendsto_to_cauchy",
+    "domain": "analysis",
+    "state": "a : ℕ → α\nL : α\nh : Tendsto a atTop (𝓝 L)\n⊢ CauchySeq a",
+    "expected_contains": "h.cauchySeq"
+  },
+  {
+    "name": "logic_and_comm",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nh : P ∧ Q\n⊢ Q ∧ P",
+    "expected_contains": "exact ⟨h_1, h_0⟩"
+  },
+  {
+    "name": "logic_modus_ponens",
+    "domain": "logic",
+    "state": "P : Prop\nQ : Prop\nhp : P\nh : P → Q\n⊢ Q",
+    "expected_contains": "exact h hp"
+  },
+  {
+    "name": "logic_forall_specialization",
+    "domain": "logic",
+    "state": "P : α → Prop\na : α\nh : ∀ x, P x\n⊢ P a",
+    "expected_contains": "exact h a"
+  },
+  {
+    "name": "equality_symmetry",
+    "domain": "equality",
+    "state": "x : α\ny : α\nh : y = x\n⊢ x = y",
+    "expected_contains": "h.symm"
+  },
+  {
+    "name": "equality_transitivity",
+    "domain": "equality",
+    "state": "x : α\ny : α\nz : α\nhxy : x = y\nhyz : y = z\n⊢ x = z",
+    "expected_contains": "Eq.trans hxy hyz"
+  },
+  {
+    "name": "order_le_trans",
+    "domain": "order",
+    "state": "x : α\ny : α\nz : α\nhxy : x ≤ y\nhyz : y ≤ z\n⊢ x ≤ z",
+    "expected_contains": "le_trans hxy hyz"
+  },
+  {
+    "name": "order_mixed_le_lt",
+    "domain": "order",
+    "state": "x : α\ny : α\nz : α\nhxy : x ≤ y\nhyz : y < z\n⊢ x < z",
+    "expected_contains": "lt_of_le_of_lt hxy hyz"
+  },
+  {
+    "name": "sets_subset_trans",
+    "domain": "sets",
+    "state": "A : Set α\nB : Set α\nC : Set α\nhAB : A ⊆ B\nhBC : B ⊆ C\n⊢ A ⊆ C",
+    "expected_contains": "hAB.trans hBC"
+  },
+  {
+    "name": "sets_mem_inter",
+    "domain": "sets",
+    "state": "x : α\nA : Set α\nB : Set α\nhA : x ∈ A\nhB : x ∈ B\n⊢ x ∈ A ∩ B",
+    "expected_contains": "exact ⟨hA, hB⟩"
+  },
+  {
+    "name": "algebra_simp",
+    "domain": "algebra",
+    "state": "G : Type u\ninst : Group G\na : G\n⊢ a⁻¹ * a = 1",
+    "expected_contains": "simp"
+  },
+  {
+    "name": "topology_continuous_image_compact",
+    "domain": "topology",
+    "state": "f : X → Y\ns : Set X\nhs : IsCompact s\nhf : ContinuousOn f s\n⊢ IsCompact (f '' s)",
+    "expected_contains": "hs.image hf"
+  }
+]

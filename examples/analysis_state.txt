@@ -1,0 +1,4 @@
+a : ℕ → α
+L : α
+h : Tendsto a atTop (𝓝 L)
+⊢ CauchySeq a
