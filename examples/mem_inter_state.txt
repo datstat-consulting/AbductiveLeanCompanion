@@ -1,0 +1,6 @@
+x : α
+A : Set α
+B : Set α
+hA : x ∈ A
+hB : x ∈ B
+⊢ x ∈ A ∩ B

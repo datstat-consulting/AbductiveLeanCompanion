@@ -1,0 +1,6 @@
+A : Set α
+B : Set α
+C : Set α
+hAB : A ⊆ B
+hBC : B ⊆ C
+⊢ A ⊆ C

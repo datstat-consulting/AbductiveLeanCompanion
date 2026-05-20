@@ -1,0 +1,7 @@
+X : Type u
+Y : Type v
+f : X → Y
+s : Set X
+hs : IsCompact s
+hf : ContinuousOn f s
+⊢ IsCompact (f '' s)

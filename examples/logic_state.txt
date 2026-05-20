@@ -1,0 +1,4 @@
+P : Prop
+Q : Prop
+h : P ∧ Q
+⊢ Q ∧ P
